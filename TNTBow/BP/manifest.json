@@ -2,22 +2,33 @@
   "format_version": 2,
   "header": {
     "name": "TNT弓弩弹药",
-    "description": "将TNT作为弓/弩弹药发射，命中方块或实体后爆炸。适用于 Minecraft 26.33（1.26.30+）",
+    "description": "背包有TNT时，弓/弩射出的箭会变成TNT弹，命中即炸。适用于 Minecraft 26.33（1.26.30+）",
     "uuid": "36c721b2-b964-4b24-820c-ba1d4b658c0f",
-    "version": [1, 0, 0],
+    "version": [1, 1, 0],
     "min_engine_version": [1, 26, 30]
   },
   "modules": [
     {
       "type": "data",
       "uuid": "4e7a5e5e-df7e-499d-8cd2-2203ea3d569c",
-      "version": [1, 0, 0]
+      "version": [1, 1, 0]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "5b6e4d78-e59c-4a80-8096-152453cf6921",
+      "entry": "scripts/main.js",
+      "version": [1, 1, 0]
     }
   ],
   "dependencies": [
     {
       "uuid": "59e7e706-26eb-45d3-b805-6620f85802cf",
-      "version": [1, 0, 0]
+      "version": [1, 1, 0]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.8.0"
     }
   ]
 }

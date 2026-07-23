@@ -1,53 +1,19 @@
-# TNT弓弩弹药 — Minecraft Bedrock 26.33 (1.26.30+)
+# TNT弓弩弹药 v1.1 — Minecraft Bedrock 26.33
 
-把 **TNT** 当弓/弩弹药用：沿普通箭轨迹飞行，碰到方块或实体立刻爆炸（威力与原版 TNT 相同，power=4）。
-
-## 安装
-
-1. 把 `BP` 文件夹复制到行为包目录，或直接导入 `.mcaddon` / `.zip`
-2. 把 `RP` 文件夹复制到资源包目录
-3. 创建/编辑世界时同时启用 **行为包** 和 **资源包**
-4. 确保游戏版本 ≥ **26.30**（含 26.33）。自定义投射物已转正，一般无需再开实验玩法
-
-目录对应关系：
-
-| 本仓库 | 游戏目录（Windows 示例） |
-|--------|--------------------------|
-| `BP/`  | `development_behavior_packs/TNTBow_BP/` 或世界行为包 |
-| `RP/`  | `development_resource_packs/TNTBow_RP/` 或世界资源包 |
+背包或副手里有 **TNT** 时，用原版 **弓/弩** 射箭会自动变成 TNT 弹：沿箭轨迹飞行，碰到方块或生物立刻爆炸。
 
 ## 用法
 
-1. 准备一把 **弓** 或 **弩**，背包里放 **TNT**
-2. 拉弓/上弦后松开 → 消耗 1 个 TNT，射出 TNT 方块外形的投射物
-3. 轨迹与玩家箭一致（重力 `0.05`，满蓄力 `power=5`）
-4. **碰到方块或生物** → 立即爆炸
+1. 同时启用本附加包的 **行为包** 和 **资源包**
+2. 打开世界时启用 **Beta APIs**（实验 → 即将推出的创作者功能 / Beta APIs），脚本才能运行
+3. 背包放 TNT，拉弓射箭即可（会消耗 1 个 TNT，箭会返还）
 
-优先规则：
+## 安装
 
-- 副手或背包里有 TNT 时，优先消耗 TNT（写在弹药列表最前）
-- 没有 TNT 时仍可射普通箭；弩仍可射烟花火箭
+导入 `TNTBow.mcaddon`，或把 `BP`/`RP` 分别放进行为包与资源包目录。
 
-TNT 仍可正常放置；只有被弓/弩当作弹药消耗时才会变成飞行炸弹。
+## 改动说明（相对 v1.0）
 
-## 文件结构
-
-```
-TNTBow/
-  BP/   行为包（实体、物品覆盖）
-  RP/   资源包（模型与渲染）
-  README.md
-  check_pack.py
-```
-
-## 实现要点
-
-- `tntbow:tnt_projectile`：`minecraft:projectile` 模拟箭轨迹；`on_hit` → `definition_event` → `minecraft:explode`（`fuse_length: 0`）
-- 覆盖 `minecraft:tnt`：增加 `minecraft:projectile`，保留 `block_placer`
-- 覆盖 `minecraft:bow` / `minecraft:crossbow`：弹药列表加入 `minecraft:tnt`
-
-## 校验
-
-```bash
-python3 check_pack.py
-```
+- 不再覆盖原版弓/弩/TNT（覆盖容易导致整包失效）
+- 改用 `@minecraft/server` 脚本：检测到玩家箭生成且身上有 TNT → 替换为 `tntbow:tnt_projectile`
+- 命中爆炸用 `createExplosion`（威力 4）

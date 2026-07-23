@@ -21,20 +21,6 @@
         }
       },
       "minecraft:dimension_bound": {},
-      "minecraft:hurt_on_condition": {
-        "damage_conditions": [
-          {
-            "cause": "lava",
-            "damage_per_tick": 4,
-            "filters": {
-              "operator": "==",
-              "test": "in_lava",
-              "subject": "self",
-              "value": true
-            }
-          }
-        ]
-      },
       "minecraft:physics": {},
       "minecraft:projectile": {
         "anchor": 1,
@@ -42,29 +28,18 @@
         "power": 5.0,
         "hit_sound": "random.explode",
         "on_hit": {
-          "definition_event": {
-            "affect_projectile": true,
-            "event_trigger": {
-              "event": "tntbow:explode",
-              "target": "self"
-            }
-          },
           "impact_damage": {
-            "apply_knockback_to_blocking_targets": true,
             "damage": 1,
             "knockback": true,
-            "power_multiplier": 0.97,
-            "destroy_on_hit": false,
-            "semi_random_diff_damage": true,
-            "max_critical_damage": 4,
-            "min_critical_damage": 2
+            "destroy_on_hit": false
           }
         },
         "offset": [0, -0.1, 0],
         "should_bounce": false,
         "uncertainty_base": 1,
         "uncertainty_multiplier": 0,
-        "isolated_physics": true
+        "isolated_physics": true,
+        "owner_launch_immunity_ticks": 10
       },
       "minecraft:pushable": {
         "is_pushable": false,
@@ -78,25 +53,6 @@
       },
       "minecraft:type_family": {
         "family": ["tnt", "inanimate", "projectile"]
-      }
-    },
-    "component_groups": {
-      "tntbow:exploding": {
-        "minecraft:explode": {
-          "causes_fire": false,
-          "fuse_lit": true,
-          "fuse_length": 0,
-          "power": 4,
-          "destroy_affected_by_griefing": true,
-          "fire_affected_by_griefing": true
-        }
-      }
-    },
-    "events": {
-      "tntbow:explode": {
-        "add": {
-          "component_groups": ["tntbow:exploding"]
-        }
       }
     }
   }

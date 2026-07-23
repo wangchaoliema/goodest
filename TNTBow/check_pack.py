@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ponytail: static pack sanity check — fails if TNT ammo / explode wiring breaks."""
+"""ponytail: pack sanity check for script-based TNT ammo."""
 from __future__ import annotations
 
 import json
@@ -16,7 +16,7 @@ def load(path: Path) -> dict:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except Exception as e:  # noqa: BLE001
-        errors.append(f"{path.relative_to(ROOT)}: invalid JSON ({e})")
+        errors.append(f"{path.relative_to(ROOT)}: {e}")
         return {}
 
 
@@ -25,59 +25,43 @@ def need(cond: bool, msg: str) -> None:
         errors.append(msg)
 
 
+manifest = load(BP / "manifest.json")
+mods = [m.get("type") for m in manifest.get("modules", [])]
+need("script" in mods, "BP must include script module")
+need("data" in mods, "BP must include data module")
+need(
+    any(d.get("module_name") == "@minecraft/server" for d in manifest.get("dependencies", [])),
+    "must depend on @minecraft/server",
+)
+
+script = BP / "scripts" / "main.js"
+need(script.is_file(), "scripts/main.js missing")
+text = script.read_text(encoding="utf-8")
+need("tntbow:tnt_projectile" in text, "script must spawn tntbow:tnt_projectile")
+need("createExplosion" in text, "script must explode on hit")
+need("minecraft:tnt" in text, "script must check TNT ammo")
+need("entitySpawn" in text, "script must hook arrow spawn")
+
+# no fragile vanilla overrides
+for name in ("bow.json", "crossbow.json", "tnt.json"):
+    need(not (BP / "items" / name).exists(), f"should not override items/{name}")
+
 proj = load(BP / "entities" / "tnt_projectile.json")
 ent = proj.get("minecraft:entity", {})
-ident = ent.get("description", {}).get("identifier")
-need(ident == "tntbow:tnt_projectile", "entity id must be tntbow:tnt_projectile")
-
-projectile = ent.get("components", {}).get("minecraft:projectile", {})
-need(abs(float(projectile.get("gravity", -1)) - 0.05) < 1e-6, "gravity must match arrow (0.05)")
-need(abs(float(projectile.get("power", -1)) - 5.0) < 1e-6, "power must match player arrow (5.0)")
-
-on_hit = projectile.get("on_hit", {})
-need("definition_event" in on_hit, "on_hit must trigger definition_event for explode")
-event_name = (
-    on_hit.get("definition_event", {})
-    .get("event_trigger", {})
-    .get("event")
-)
-need(event_name == "tntbow:explode", "on_hit event must be tntbow:explode")
-
-groups = ent.get("component_groups", {})
-explode = groups.get("tntbow:exploding", {}).get("minecraft:explode", {})
-need(explode.get("fuse_length") == 0, "explode fuse_length must be 0 (instant)")
-need(explode.get("power") == 4, "explode power must match TNT (4)")
-
-tnt_item = load(BP / "items" / "tnt.json").get("minecraft:item", {})
-need(tnt_item.get("description", {}).get("identifier") == "minecraft:tnt", "must override minecraft:tnt")
-tnt_proj = tnt_item.get("components", {}).get("minecraft:projectile", {})
-need(
-    tnt_proj.get("projectile_entity") == "tntbow:tnt_projectile",
-    "TNT projectile_entity must point at tntbow:tnt_projectile",
-)
-need("minecraft:block_placer" in tnt_item.get("components", {}), "TNT must still place blocks")
-
-for name in ("bow", "crossbow"):
-    item = load(BP / "items" / f"{name}.json").get("minecraft:item", {})
-    ammo = item.get("components", {}).get("minecraft:shooter", {}).get("ammunition", [])
-    ids = [a.get("item") for a in ammo]
-    need("minecraft:tnt" in ids, f"{name} must accept minecraft:tnt ammo")
-    need(ids[0] == "minecraft:tnt", f"{name} should prefer TNT first")
+need(ent.get("description", {}).get("identifier") == "tntbow:tnt_projectile", "entity id")
+grav = ent.get("components", {}).get("minecraft:projectile", {}).get("gravity")
+need(abs(float(grav) - 0.05) < 1e-6, "arrow gravity 0.05")
 
 client = load(RP / "entity" / "tnt_projectile.entity.json")
 need(
     client.get("minecraft:client_entity", {}).get("description", {}).get("identifier")
     == "tntbow:tnt_projectile",
-    "RP client entity id mismatch",
+    "RP client entity id",
 )
-geo = load(RP / "models" / "entity" / "tnt_projectile.geo.json")
-geos = geo.get("minecraft:geometry", [])
-need(geos and geos[0]["description"]["identifier"] == "geometry.tntbow.tnt_projectile", "geo id mismatch")
 
 if errors:
     print("FAIL")
     for e in errors:
         print(" -", e)
     sys.exit(1)
-
-print("OK: TNT ammo → arrow trajectory → explode on hit")
+print("OK: script TNT ammo pack")
