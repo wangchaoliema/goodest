@@ -1,0 +1,3 @@
+pack.name=TNT弓弩弹药
+pack.description=将TNT放入弓/弩发射，命中后爆炸
+entity.tntbow:tnt_projectile.name=TNT箭

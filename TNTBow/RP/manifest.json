@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "TNT弓弩弹药",
+    "description": "TNT箭视觉资源包。适用于 Minecraft 26.33（1.26.30+）",
+    "uuid": "59e7e706-26eb-45d3-b805-6620f85802cf",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 26, 30]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "ebe4196d-cb85-40d1-8bf0-f3a8868eef83",
+      "version": [1, 0, 0]
+    }
+  ]
+}

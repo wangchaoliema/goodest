@@ -1,0 +1,3 @@
+pack.name=TNT Bow Ammo
+pack.description=Shoot TNT from bows and crossbows; explodes on impact
+entity.tntbow:tnt_projectile.name=TNT Arrow

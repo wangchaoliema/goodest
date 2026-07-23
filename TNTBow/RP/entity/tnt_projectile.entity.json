@@ -1,0 +1,30 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "tntbow:tnt_projectile",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/blocks/tnt_side",
+        "top": "textures/blocks/tnt_top",
+        "bottom": "textures/blocks/tnt_bottom"
+      },
+      "geometry": {
+        "default": "geometry.tntbow.tnt_projectile"
+      },
+      "animations": {
+        "move": "animation.tntbow.tnt_projectile.move"
+      },
+      "scripts": {
+        "pre_animation": [
+          "variable.shake = 0.0;",
+          "variable.shake_power = 0.0;"
+        ],
+        "animate": ["move"]
+      },
+      "render_controllers": ["controller.render.tntbow.tnt_projectile"]
+    }
+  }
+}

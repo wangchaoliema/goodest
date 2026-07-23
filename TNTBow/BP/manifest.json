@@ -1,0 +1,23 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "TNT弓弩弹药",
+    "description": "将TNT作为弓/弩弹药发射，命中方块或实体后爆炸。适用于 Minecraft 26.33（1.26.30+）",
+    "uuid": "36c721b2-b964-4b24-820c-ba1d4b658c0f",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 26, 30]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "4e7a5e5e-df7e-499d-8cd2-2203ea3d569c",
+      "version": [1, 0, 0]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "59e7e706-26eb-45d3-b805-6620f85802cf",
+      "version": [1, 0, 0]
+    }
+  ]
+}

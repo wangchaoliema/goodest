@@ -1,0 +1,29 @@
+{
+  "format_version": "1.26.30",
+  "minecraft:item": {
+    "description": {
+      "identifier": "minecraft:tnt",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:max_stack_size": 64,
+      "minecraft:display_name": {
+        "value": "tile.tnt.name"
+      },
+      "minecraft:icon": {
+        "textures": {
+          "default": "tnt"
+        }
+      },
+      "minecraft:block_placer": {
+        "block": "minecraft:tnt"
+      },
+      "minecraft:projectile": {
+        "minimum_critical_power": 1.25,
+        "projectile_entity": "tntbow:tnt_projectile"
+      }
+    }
+  }
+}
