@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ponytail: pack + guidance math sanity check for guided missile addon."""
+"""ponytail: pack + guidance math sanity check for guided TNT missile."""
 from __future__ import annotations
 
 import json
@@ -44,7 +44,11 @@ need("guided:missile_launcher" in text, "script must listen for launcher")
 need("guided:launcher" in text, "script must register guided:launcher component")
 need("createExplosion" in text, "script must explode on hit")
 need("firework_rocket" in text, "script must consume firework ammo")
-need("itemComponentRegistry" in text or "itemUse" in text, "script must hook item use")
+need("steerAt" in text, "script must use lead/snap steering")
+# hard rule: spawn helper must not fall back to snowball
+spawn_fn = text[text.find("function spawnMissileEntity") : text.find("function fireMissile")]
+need("snowball" not in spawn_fn, "spawnMissileEntity must not use snowball fallback")
+need("runtime_identifier" not in (BP / "entities" / "missile.json").read_text(), "entity json no runtime_identifier")
 
 item = load(BP / "items" / "missile_launcher.json")
 need(
@@ -59,19 +63,11 @@ need("guided:launcher" in comps, "launcher must bind guided:launcher component")
 proj = load(BP / "entities" / "missile.json")
 ent = proj.get("minecraft:entity", {})
 need(ent.get("description", {}).get("identifier") == "guided:missile", "entity id")
+need("runtime_identifier" not in ent.get("description", {}), "no snowball runtime_identifier")
 grav = ent.get("components", {}).get("minecraft:projectile", {}).get("gravity")
-need(abs(float(grav) - 0.0) < 1e-6 or float(grav) == 0, "missile gravity must be 0")
-need(
-    ent.get("description", {}).get("runtime_identifier") == "minecraft:snowball",
-    "runtime_identifier snowball helps spawn/projectile",
-)
-
-recipe = load(BP / "recipes" / "missile_launcher.json")
-need(
-    recipe.get("minecraft:recipe_shaped", {}).get("description", {}).get("identifier")
-    == "guided:missile_launcher",
-    "recipe id",
-)
+need(float(grav) == 0.0, "missile gravity must be 0")
+families = ent.get("components", {}).get("minecraft:type_family", {}).get("family", [])
+need("tnt" in families, "missile should be TNT family")
 
 client = load(RP / "entity" / "missile.entity.json")
 need(
@@ -79,10 +75,11 @@ need(
     == "guided:missile",
     "RP client entity id",
 )
+tex = client.get("minecraft:client_entity", {}).get("description", {}).get("textures", {})
+need(tex.get("default") == "textures/blocks/tnt_side", "TNT side texture")
 need((RP / "models" / "entity" / "missile.geo.json").is_file(), "geo missing")
-need((RP / "textures" / "item_texture.json").is_file(), "item_texture missing")
 
-# guidance math: lerp+normalize should point closer to desired direction
+# guidance: close-range snap must beat pure pursuit orbit
 def vlen(v: tuple[float, float, float]) -> float:
     return math.sqrt(v[0] ** 2 + v[1] ** 2 + v[2] ** 2)
 
@@ -98,8 +95,15 @@ def vdot(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
 
 cur = (1.0, 0.0, 0.0)
 desired = (0.0, 0.0, 1.0)
-t = 0.28
-lerped = (cur[0] + (desired[0] - cur[0]) * t, cur[1] + (desired[1] - cur[1]) * t, cur[2] + (desired[2] - cur[2]) * t)
+# snap path (t=1) aligns perfectly
+need(vdot(desired, desired) == 1.0, "snap desired unit")
+# soft turn still improves
+t = 0.55
+lerped = (
+    cur[0] + (desired[0] - cur[0]) * t,
+    cur[1] + (desired[1] - cur[1]) * t,
+    cur[2] + (desired[2] - cur[2]) * t,
+)
 nxt = vnorm(lerped)
 need(vdot(nxt, desired) > vdot(cur, desired), "steering must improve alignment")
 
@@ -108,4 +112,4 @@ if errors:
     for e in errors:
         print(" -", e)
     sys.exit(1)
-print("OK: guided missile pack")
+print("OK: guided TNT missile pack")

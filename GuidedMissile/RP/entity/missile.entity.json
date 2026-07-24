@@ -7,7 +7,7 @@
         "default": "entity_alphatest"
       },
       "textures": {
-        "default": "textures/blocks/iron_block"
+        "default": "textures/blocks/tnt_side"
       },
       "geometry": {
         "default": "geometry.guided.missile"
@@ -22,10 +22,7 @@
         ],
         "animate": ["move"]
       },
-      "render_controllers": ["controller.render.guided.missile"],
-      "particle_effects": {
-        "smoke": "minecraft:basic_smoke_particle"
-      }
+      "render_controllers": ["controller.render.guided.missile"]
     }
   }
 }

@@ -8,11 +8,12 @@ import {
 const LAUNCHER = "guided:missile_launcher";
 const MISSILE = "guided:missile";
 const AMMO = "minecraft:firework_rocket";
-const SPEED = 1.35;
-const TURN = 0.28;
+const SPEED = 2.0;
+const TURN = 0.55;
 const LOCK_RANGE = 48;
 const LIFE_TICKS = 200;
 const BLAST = 5;
+const FUSE = 1.75;
 
 /** @typedef {{ missile: import("@minecraft/server").Entity, target?: import("@minecraft/server").Entity, owner?: import("@minecraft/server").Entity, age: number }} Track */
 
@@ -54,10 +55,11 @@ function dot(a, b) {
 
 /** @param {import("@minecraft/server").Vector3} a @param {import("@minecraft/server").Vector3} b @param {number} t */
 function lerp(a, b, t) {
+  const k = t < 0 ? 0 : t > 1 ? 1 : t;
   return {
-    x: a.x + (b.x - a.x) * t,
-    y: a.y + (b.y - a.y) * t,
-    z: a.z + (b.z - a.z) * t,
+    x: a.x + (b.x - a.x) * k,
+    y: a.y + (b.y - a.y) * k,
+    z: a.z + (b.z - a.z) * k,
   };
 }
 
@@ -130,6 +132,17 @@ function consumeAmmo(player) {
   return false;
 }
 
+/** @param {import("@minecraft/server").Entity} e */
+function isLockable(e, ownerId) {
+  if (!alive(e)) return false;
+  if (e.id === ownerId) return false;
+  if (e.typeId === MISSILE) return false;
+  if (e.typeId === "minecraft:item" || e.typeId === "minecraft:xp_orb") return false;
+  if (e.typeId === "minecraft:arrow" || e.typeId === "minecraft:snowball") return false;
+  if (e.getComponent("minecraft:projectile")) return false;
+  return true;
+}
+
 /**
  * Prefer crosshair entity, else nearest valid target in forward cone.
  * @param {import("@minecraft/server").Player} player
@@ -138,12 +151,7 @@ function pickTarget(player) {
   try {
     const hits = player.getEntitiesFromViewDirection({ maxDistance: LOCK_RANGE });
     for (const h of hits) {
-      const e = h.entity;
-      if (!alive(e)) continue;
-      if (e.id === player.id) continue;
-      if (e.typeId === MISSILE) continue;
-      if (e.getComponent("minecraft:projectile")) continue;
-      return e;
+      if (isLockable(h.entity, player.id)) return h.entity;
     }
   } catch {}
 
@@ -155,11 +163,10 @@ function pickTarget(player) {
     const list = player.dimension.getEntities({
       location: eye,
       maxDistance: LOCK_RANGE,
-      excludeTypes: [MISSILE, "minecraft:item", "minecraft:xp_orb", "minecraft:arrow"],
+      excludeTypes: [MISSILE, "minecraft:item", "minecraft:xp_orb", "minecraft:arrow", "minecraft:snowball"],
     });
     for (const e of list) {
-      if (!alive(e) || e.id === player.id) continue;
-      if (e.getComponent("minecraft:projectile")) continue;
+      if (!isLockable(e, player.id)) continue;
       const to = norm(sub(e.location, eye));
       const align = dot(look, to);
       if (align < 0.35) continue;
@@ -180,11 +187,12 @@ function pickTarget(player) {
  * @param {import("@minecraft/server").Entity | undefined} source
  */
 function explodeMissile(missile, location, source) {
+  const dim = missile.dimension;
   try {
     if (missile.isValid) missile.remove();
   } catch {}
   try {
-    missile.dimension.createExplosion(location, BLAST, {
+    dim.createExplosion(location, BLAST, {
       breaksBlocks: true,
       causesFire: false,
       source,
@@ -192,6 +200,67 @@ function explodeMissile(missile, location, source) {
   } catch (e) {
     console.warn(`[guided] explode ${e}`);
   }
+}
+
+/** @param {string} id */
+function detonateTracked(id, projectile, location, source) {
+  if (exploded.has(id)) return;
+  exploded.add(id);
+  tracks.delete(id);
+  system.run(() => {
+    try {
+      explodeMissile(projectile, location, source);
+    } finally {
+      exploded.delete(id);
+    }
+  });
+}
+
+/**
+ * Lead + snap pursuit so the bomb closes instead of orbiting.
+ * @param {import("@minecraft/server").Entity} missile
+ * @param {import("@minecraft/server").Entity} target
+ */
+function steerAt(missile, target) {
+  const body = add(target.location, { x: 0, y: 0.9, z: 0 });
+  let tv = { x: 0, y: 0, z: 0 };
+  try {
+    tv = target.getVelocity();
+  } catch {}
+
+  const offset = sub(body, missile.location);
+  const dist = len(offset);
+  if (dist < FUSE) return { hit: true, dist };
+
+  // lead time in ticks (velocity is blocks/tick)
+  const eta = Math.min(dist / SPEED, 10);
+  const aim = add(body, scale(tv, eta));
+  const toAim = sub(aim, missile.location);
+  const spd = dist < 6 ? SPEED * 1.35 : SPEED;
+  const desired = scale(norm(toAim), spd);
+
+  const cur = missile.getVelocity();
+  const curN = norm(cur);
+  const desN = norm(desired);
+  const align = dot(curN, desN);
+
+  // near target or badly misaligned: replace velocity (kills circular pursuit)
+  let t = TURN;
+  if (dist < 6 || align < 0.2) t = 1;
+  else if (align < 0.6) t = Math.min(1, TURN + 0.25);
+
+  const next = t >= 0.999 ? desired : scale(norm(lerp(cur, desired, t)), spd);
+  const proj = missile.getComponent("minecraft:projectile");
+  if (proj) {
+    try {
+      proj.gravity = 0;
+    } catch {}
+    proj.shoot(next, { uncertainty: 0 });
+  } else {
+    missile.clearVelocity();
+    missile.applyImpulse(next);
+  }
+  return { hit: false, dist };
 }
 
 /** @type {Map<string, number>} */
@@ -224,22 +293,18 @@ function spawnMissileEntity(player, dir) {
   const dim = player.dimension;
   const base = player.location;
   const candidates = [
-    add(add(base, { x: 0, y: 1.62, z: 0 }), scale(dir, 1.6)),
-    add(add(base, { x: 0, y: 1.4, z: 0 }), scale(dir, 2.2)),
-    add(base, { x: 0, y: 2.2, z: 0 }),
-    add(base, scale(dir, 2.5)),
+    add(add(base, { x: 0, y: 1.62, z: 0 }), scale(dir, 1.8)),
+    add(add(base, { x: 0, y: 1.5, z: 0 }), scale(dir, 2.4)),
+    add(base, { x: 0, y: 2.3, z: 0 }),
   ];
 
   /** @type {Error | undefined} */
   let lastErr;
-  for (const typeId of [MISSILE, "minecraft:snowball"]) {
-    for (const loc of candidates) {
-      try {
-        const e = dim.spawnEntity(typeId, loc);
-        return e;
-      } catch (e) {
-        lastErr = /** @type {Error} */ (e);
-      }
+  for (const loc of candidates) {
+    try {
+      return dim.spawnEntity(MISSILE, loc);
+    } catch (e) {
+      lastErr = /** @type {Error} */ (e);
     }
   }
   throw lastErr ?? new Error("spawn failed");
@@ -263,7 +328,7 @@ function fireMissile(player) {
   } catch (e) {
     console.warn(`[guided] fire ${e}`);
     try {
-      player.sendMessage(`§c无法生成导弹: ${e}`);
+      player.sendMessage(`§c无法生成TNT导弹: ${e}`);
     } catch {}
     return;
   }
@@ -280,36 +345,30 @@ function fireMissile(player) {
 
   try {
     const proj = missile.getComponent("minecraft:projectile");
-    if (proj) {
-      try {
-        proj.owner = player;
-      } catch {}
-      try {
-        proj.gravity = 0;
-      } catch {}
-      try {
-        proj.shoot(scale(dir, SPEED), { uncertainty: 0 });
-      } catch {
-        proj.shoot(scale(dir, SPEED));
-      }
-    } else {
-      try {
-        missile.clearVelocity();
-        missile.applyImpulse(scale(dir, SPEED));
-      } catch {}
+    if (!proj) {
+      player.sendMessage("§cTNT导弹缺少 projectile 组件");
+      missile.remove();
+      return;
     }
+    try {
+      proj.owner = player;
+    } catch {}
+    try {
+      proj.gravity = 0;
+    } catch {}
+    proj.shoot(scale(dir, SPEED), { uncertainty: 0 });
 
     tracks.set(missile.id, {
       missile,
-      target: target,
+      target,
       owner: player,
       age: 0,
     });
 
     if (target) {
-      player.sendMessage(`§a导弹锁定: ${target.typeId.replace("minecraft:", "")}`);
+      player.sendMessage(`§aTNT导弹锁定: ${target.typeId.replace("minecraft:", "")}`);
     } else {
-      player.sendMessage("§e导弹直飞（未锁定目标，对准生物再试）");
+      player.sendMessage("§eTNT导弹直飞（未锁定目标）");
     }
   } catch (e) {
     console.warn(`[guided] shoot ${e}`);
@@ -319,7 +378,6 @@ function fireMissile(player) {
   }
 }
 
-// Custom Components V2: right-click usable item
 system.beforeEvents.startup.subscribe((init) => {
   try {
     init.itemComponentRegistry.registerCustomComponent("guided:launcher", {
@@ -337,7 +395,6 @@ system.beforeEvents.startup.subscribe((init) => {
   }
 });
 
-// Fallbacks if custom component path is unavailable
 world.afterEvents.itemUse.subscribe((ev) => {
   if (ev.itemStack?.typeId !== LAUNCHER) return;
   if (ev.source?.typeId !== "minecraft:player") return;
@@ -355,7 +412,7 @@ try {
 world.afterEvents.playerSpawn.subscribe((ev) => {
   if (!ev.initialSpawn) return;
   try {
-    ev.player.sendMessage("§a[制导导弹] 脚本已加载：主手拿发射器，准备烟花火箭，按右键开火");
+    ev.player.sendMessage("§a[制导导弹] TNT弹已加载：右键发射器开火");
   } catch {}
 });
 
@@ -369,8 +426,7 @@ system.runInterval(() => {
 
     track.age += 1;
     if (track.age > LIFE_TICKS) {
-      tracks.delete(id);
-      explodeMissile(m, m.location, alive(track.owner) ? track.owner : undefined);
+      detonateTracked(id, m, m.location, alive(track.owner) ? track.owner : undefined);
       continue;
     }
 
@@ -378,62 +434,51 @@ system.runInterval(() => {
       m.dimension.spawnParticle("minecraft:basic_smoke_particle", m.location);
     } catch {}
 
+    // keep original lock; only retarget if lock died — search near missile, not from player view
     if (!alive(track.target)) {
       track.target = undefined;
-      if (alive(track.owner) && track.owner.typeId === "minecraft:player") {
-        track.target = pickTarget(/** @type {import("@minecraft/server").Player} */ (track.owner));
-      }
+      try {
+        const near = m.dimension.getEntities({
+          location: m.location,
+          maxDistance: 16,
+          excludeTypes: [MISSILE, "minecraft:item", "minecraft:xp_orb", "minecraft:arrow", "minecraft:snowball"],
+        });
+        let best;
+        let bestD = 1e9;
+        for (const e of near) {
+          if (!isLockable(e, track.owner?.id ?? "")) continue;
+          const d = len(sub(e.location, m.location));
+          if (d < bestD) {
+            bestD = d;
+            best = e;
+          }
+        }
+        track.target = best;
+      } catch {}
     }
 
     const target = track.target;
     if (!alive(target)) continue;
 
     try {
-      const aimPoint = add(target.location, { x: 0, y: 0.9, z: 0 });
-      const desired = scale(norm(sub(aimPoint, m.location)), SPEED);
-      const cur = m.getVelocity();
-      const next = scale(norm(lerp(cur, desired, TURN)), SPEED);
-      const proj = m.getComponent("minecraft:projectile");
-      if (proj) proj.shoot(next);
+      const result = steerAt(m, target);
+      if (result.hit) {
+        detonateTracked(id, m, m.location, alive(track.owner) ? track.owner : undefined);
+      }
     } catch (e) {
       console.warn(`[guided] steer ${e}`);
     }
-
-    try {
-      const d = len(sub(target.location, m.location));
-      if (d < 1.4) {
-        tracks.delete(id);
-        if (exploded.has(id)) continue;
-        exploded.add(id);
-        explodeMissile(m, m.location, alive(track.owner) ? track.owner : undefined);
-        exploded.delete(id);
-      }
-    } catch {}
   }
 }, 1);
 
 world.afterEvents.projectileHitBlock.subscribe((ev) => {
-  const id = ev.projectile?.id;
-  if (!id || (!tracks.has(id) && ev.projectile?.typeId !== MISSILE)) return;
-  if (exploded.has(id)) return;
-  exploded.add(id);
-  tracks.delete(id);
-  system.run(() => {
-    explodeMissile(ev.projectile, ev.location, ev.source);
-    exploded.delete(id);
-  });
+  if (ev.projectile?.typeId !== MISSILE) return;
+  detonateTracked(ev.projectile.id, ev.projectile, ev.location, ev.source);
 });
 
 world.afterEvents.projectileHitEntity.subscribe((ev) => {
-  const id = ev.projectile?.id;
-  if (!id || (!tracks.has(id) && ev.projectile?.typeId !== MISSILE)) return;
-  if (exploded.has(id)) return;
-  exploded.add(id);
-  tracks.delete(id);
-  system.run(() => {
-    explodeMissile(ev.projectile, ev.location, ev.source);
-    exploded.delete(id);
-  });
+  if (ev.projectile?.typeId !== MISSILE) return;
+  detonateTracked(ev.projectile.id, ev.projectile, ev.location, ev.source);
 });
 
-console.warn("[guided] ready — craft launcher, hold firework rockets, right-click to fire");
+console.warn("[guided] ready — TNT guided missile (no snowball)");

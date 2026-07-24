@@ -3,7 +3,6 @@
   "minecraft:entity": {
     "description": {
       "identifier": "guided:missile",
-      "runtime_identifier": "minecraft:snowball",
       "is_experimental": false,
       "is_summonable": true,
       "is_spawnable": false,
@@ -11,19 +10,36 @@
     },
     "components": {
       "minecraft:collision_box": {
-        "height": 0.35,
-        "width": 0.35
+        "height": 0.5,
+        "width": 0.5
       },
       "minecraft:conditional_bandwidth_optimization": {
         "default_values": {
-          "max_dropped_ticks": 5,
-          "max_optimized_distance": 100.0,
+          "max_dropped_ticks": 7,
+          "max_optimized_distance": 80.0,
           "use_motion_prediction_hints": true
         }
       },
-      "minecraft:physics": {
-        "has_collision": true,
-        "has_gravity": false
+      "minecraft:dimension_bound": {},
+      "minecraft:physics": {},
+      "minecraft:projectile": {
+        "anchor": 1,
+        "gravity": 0.0,
+        "power": 3.0,
+        "hit_sound": "random.explode",
+        "on_hit": {
+          "impact_damage": {
+            "damage": 1,
+            "knockback": true,
+            "destroy_on_hit": false
+          }
+        },
+        "offset": [0, -0.1, 0],
+        "should_bounce": false,
+        "uncertainty_base": 0,
+        "uncertainty_multiplier": 0,
+        "isolated_physics": true,
+        "owner_launch_immunity_ticks": 10
       },
       "minecraft:pushable": {
         "is_pushable": false,
@@ -35,26 +51,8 @@
           "deals_damage": "no"
         }
       },
-      "minecraft:projectile": {
-        "on_hit": {
-          "impact_damage": {
-            "damage": 2,
-            "knockback": true,
-            "destroy_on_hit": false
-          }
-        },
-        "power": 2.5,
-        "gravity": 0.0,
-        "uncertainty_base": 0,
-        "uncertainty_multiplier": 0,
-        "shoot_sound": "random.bow",
-        "hit_sound": "random.explode",
-        "anchor": 1,
-        "should_bounce": false,
-        "multiple_targets": false
-      },
       "minecraft:type_family": {
-        "family": ["missile", "inanimate", "projectile"]
+        "family": ["tnt", "missile", "inanimate", "projectile"]
       }
     }
   }
