@@ -4,8 +4,7 @@
     "description": {
       "identifier": "guided:missile_launcher",
       "menu_category": {
-        "category": "equipment",
-        "group": "minecraft:itemGroup.name.equipment"
+        "category": "equipment"
       }
     },
     "components": {
