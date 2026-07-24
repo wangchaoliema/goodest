@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "制导导弹",
+    "description": "制导导弹视觉资源包。适用于 Minecraft 26.33（1.26.30+）",
+    "uuid": "c5b4cbf2-5098-4f9f-a02d-54c4483a5589",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 26, 30]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "da485753-ce09-4aaa-87c3-fb27744fdb19",
+      "version": [1, 0, 0]
+    }
+  ]
+}

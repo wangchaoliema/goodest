@@ -1,0 +1,24 @@
+{
+  "format_version": "1.26.30",
+  "minecraft:item": {
+    "description": {
+      "identifier": "guided:missile_launcher",
+      "menu_category": {
+        "category": "equipment",
+        "group": "minecraft:itemGroup.name.equipment"
+      }
+    },
+    "components": {
+      "minecraft:max_stack_size": 1,
+      "minecraft:icon": "guided_missile_launcher",
+      "minecraft:hand_equipped": true,
+      "minecraft:cooldown": {
+        "category": "guided_missile",
+        "duration": 1.5
+      },
+      "minecraft:display_name": {
+        "value": "item.guided:missile_launcher.name"
+      }
+    }
+  }
+}

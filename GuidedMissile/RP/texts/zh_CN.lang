@@ -1,0 +1,5 @@
+pack.name=制导导弹
+pack.description=锁定追踪的制导导弹，适用于 Minecraft 基岩版 26.33
+item.guided:missile_launcher=导弹发射器
+item.guided:missile_launcher.name=导弹发射器
+entity.guided:missile.name=制导导弹

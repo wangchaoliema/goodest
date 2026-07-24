@@ -1,0 +1,59 @@
+{
+  "format_version": "1.26.30",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "guided:missile",
+      "is_experimental": false,
+      "is_summonable": true,
+      "is_spawnable": false,
+      "spawn_category": "misc"
+    },
+    "components": {
+      "minecraft:collision_box": {
+        "height": 0.35,
+        "width": 0.35
+      },
+      "minecraft:conditional_bandwidth_optimization": {
+        "default_values": {
+          "max_dropped_ticks": 5,
+          "max_optimized_distance": 100.0,
+          "use_motion_prediction_hints": true
+        }
+      },
+      "minecraft:dimension_bound": {},
+      "minecraft:physics": {},
+      "minecraft:projectile": {
+        "anchor": 1,
+        "gravity": 0.0,
+        "power": 2.5,
+        "hit_sound": "random.explode",
+        "on_hit": {
+          "impact_damage": {
+            "damage": 2,
+            "knockback": true,
+            "destroy_on_hit": false
+          }
+        },
+        "offset": [0, -0.1, 0],
+        "should_bounce": false,
+        "uncertainty_base": 0,
+        "uncertainty_multiplier": 0,
+        "isolated_physics": true,
+        "owner_launch_immunity_ticks": 8
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": true
+      },
+      "minecraft:damage_sensor": {
+        "triggers": {
+          "cause": "all",
+          "deals_damage": "no"
+        }
+      },
+      "minecraft:type_family": {
+        "family": ["missile", "inanimate", "projectile"]
+      }
+    }
+  }
+}
