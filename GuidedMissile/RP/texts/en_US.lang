@@ -1,0 +1,5 @@
+pack.name=Guided Missile
+pack.description=Lock-on guided missiles for Minecraft Bedrock 26.33
+item.guided:missile_launcher=Missile Launcher
+item.guided:missile_launcher.name=Missile Launcher
+entity.guided:missile.name=Guided Missile

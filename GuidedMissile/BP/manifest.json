@@ -1,0 +1,34 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "制导导弹",
+    "description": "手持导弹发射器右键发射制导导弹，自动追踪目标并爆炸。适用于 Minecraft 26.33（1.26.30+）",
+    "uuid": "c7b21325-b207-4f5e-8af3-899db967da5a",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 26, 30]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "69f1a39d-61d2-4b3c-990d-f8fcdb4a90ca",
+      "version": [1, 0, 0]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "3630c2b2-8393-42e9-8da9-edf70cbb15da",
+      "entry": "scripts/main.js",
+      "version": [1, 0, 0]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "c5b4cbf2-5098-4f9f-a02d-54c4483a5589",
+      "version": [1, 0, 0]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.8.0"
+    }
+  ]
+}

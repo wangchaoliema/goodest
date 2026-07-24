@@ -1,0 +1,19 @@
+{
+  "format_version": "1.26.30",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "guided:missile_launcher"
+    },
+    "tags": ["crafting_table"],
+    "pattern": ["IRI", " B ", " I "],
+    "key": {
+      "I": { "item": "minecraft:iron_ingot" },
+      "R": { "item": "minecraft:redstone" },
+      "B": { "item": "minecraft:blaze_rod" }
+    },
+    "result": {
+      "item": "guided:missile_launcher",
+      "count": 1
+    }
+  }
+}
