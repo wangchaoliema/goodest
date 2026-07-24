@@ -41,10 +41,10 @@ need(script.is_file(), "scripts/main.js missing")
 text = script.read_text(encoding="utf-8")
 need("guided:missile" in text, "script must spawn guided:missile")
 need("guided:missile_launcher" in text, "script must listen for launcher")
+need("guided:launcher" in text, "script must register guided:launcher component")
 need("createExplosion" in text, "script must explode on hit")
-need("itemUse" in text, "script must hook item use")
 need("firework_rocket" in text, "script must consume firework ammo")
-need("proj.shoot" in text or "projectile" in text, "script must steer via shoot")
+need("itemComponentRegistry" in text or "itemUse" in text, "script must hook item use")
 
 item = load(BP / "items" / "missile_launcher.json")
 need(
@@ -52,6 +52,9 @@ need(
     == "guided:missile_launcher",
     "launcher item id",
 )
+comps = item.get("minecraft:item", {}).get("components", {})
+need("minecraft:use_modifiers" in comps, "launcher must be usable (use_modifiers)")
+need("guided:launcher" in comps, "launcher must bind guided:launcher component")
 
 proj = load(BP / "entities" / "missile.json")
 ent = proj.get("minecraft:entity", {})

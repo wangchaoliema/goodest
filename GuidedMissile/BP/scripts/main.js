@@ -73,7 +73,8 @@ function alive(e) {
 /** @param {import("@minecraft/server").Player} player */
 function isCreative(player) {
   try {
-    return player.getGameMode() === GameMode.Creative;
+    const mode = player.getGameMode();
+    return mode === GameMode.Creative || mode === "Creative" || mode === "creative";
   } catch {
     return false;
   }
@@ -193,31 +194,65 @@ function explodeMissile(missile, location, source) {
   }
 }
 
+/** @type {Map<string, number>} */
+const lastFireAt = new Map();
+
+/** @param {import("@minecraft/server").Player} player */
+function tryFireMissile(player) {
+  const now = Date.now();
+  const prev = lastFireAt.get(player.id) ?? 0;
+  if (now - prev < 400) return;
+  lastFireAt.set(player.id, now);
+
+  system.run(() => {
+    try {
+      fireMissile(player);
+    } catch (e) {
+      console.warn(`[guided] fire wrap ${e}`);
+      try {
+        player.sendMessage(`§c发射失败: ${e}`);
+      } catch {}
+    }
+  });
+}
+
 /** @param {import("@minecraft/server").Player} player */
 function fireMissile(player) {
   if (!hasAmmo(player)) {
     try {
-      player.sendMessage("§c需要烟花火箭作为导弹弹药");
+      player.sendMessage("§c需要烟花火箭作弹药（创造模式不需要）");
     } catch {}
     return;
   }
-  if (!consumeAmmo(player)) return;
+  if (!consumeAmmo(player)) {
+    try {
+      player.sendMessage("§c弹药消耗失败");
+    } catch {}
+    return;
+  }
 
-  const eye = add(player.location, { x: 0, y: 1.5, z: 0 });
+  const eye = add(player.location, { x: 0, y: 1.62, z: 0 });
   const dir = norm(player.getViewDirection());
-  const spawn = add(eye, scale(dir, 1.2));
+  const spawn = add(eye, scale(dir, 1.4));
   const target = pickTarget(player);
 
   try {
     const missile = player.dimension.spawnEntity(MISSILE, spawn);
     const proj = missile.getComponent("minecraft:projectile");
     if (!proj) {
+      try {
+        player.sendMessage("§c导弹实体缺少 projectile 组件");
+      } catch {}
       missile.remove();
       return;
     }
-    proj.owner = player;
-    proj.gravity = 0;
-    proj.shoot(scale(dir, SPEED));
+    try {
+      proj.owner = player;
+    } catch {}
+    try {
+      proj.gravity = 0;
+    } catch {}
+    proj.shoot(scale(dir, SPEED), { uncertainty: 0 });
 
     tracks.set(missile.id, {
       missile,
@@ -227,30 +262,56 @@ function fireMissile(player) {
     });
 
     if (target) {
-      try {
-        player.sendMessage(`§a导弹锁定: ${target.typeId.replace("minecraft:", "")}`);
-      } catch {}
+      player.sendMessage(`§a导弹锁定: ${target.typeId.replace("minecraft:", "")}`);
     } else {
-      try {
-        player.sendMessage("§e导弹直飞（未锁定目标）");
-      } catch {}
+      player.sendMessage("§e导弹直飞（未锁定目标，对准生物再试）");
     }
   } catch (e) {
     console.warn(`[guided] fire ${e}`);
+    try {
+      player.sendMessage(`§c无法生成导弹: ${e}`);
+    } catch {}
   }
 }
 
+// Custom Components V2: right-click usable item
+system.beforeEvents.startup.subscribe((init) => {
+  try {
+    init.itemComponentRegistry.registerCustomComponent("guided:launcher", {
+      onUse(ev) {
+        const player = ev.source;
+        if (player?.typeId === "minecraft:player") tryFireMissile(player);
+      },
+      onCompleteUse(ev) {
+        const player = ev.source;
+        if (player?.typeId === "minecraft:player") tryFireMissile(player);
+      },
+    });
+  } catch (e) {
+    console.warn(`[guided] register component ${e}`);
+  }
+});
+
+// Fallbacks if custom component path is unavailable
 world.afterEvents.itemUse.subscribe((ev) => {
   if (ev.itemStack?.typeId !== LAUNCHER) return;
-  const player = ev.source;
-  if (player?.typeId !== "minecraft:player") return;
-  system.run(() => {
-    try {
-      fireMissile(player);
-    } catch (e) {
-      console.warn(`[guided] use ${e}`);
-    }
+  if (ev.source?.typeId !== "minecraft:player") return;
+  tryFireMissile(ev.source);
+});
+
+try {
+  world.afterEvents.itemCompleteUse.subscribe((ev) => {
+    if (ev.itemStack?.typeId !== LAUNCHER) return;
+    if (ev.source?.typeId !== "minecraft:player") return;
+    tryFireMissile(ev.source);
   });
+} catch {}
+
+world.afterEvents.playerSpawn.subscribe((ev) => {
+  if (!ev.initialSpawn) return;
+  try {
+    ev.player.sendMessage("§a[制导导弹] 脚本已加载：主手拿发射器，准备烟花火箭，按右键开火");
+  } catch {}
 });
 
 system.runInterval(() => {
