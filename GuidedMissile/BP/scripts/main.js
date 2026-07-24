@@ -216,6 +216,35 @@ function tryFireMissile(player) {
   });
 }
 
+/**
+ * @param {import("@minecraft/server").Player} player
+ * @param {import("@minecraft/server").Vector3} dir
+ */
+function spawnMissileEntity(player, dir) {
+  const dim = player.dimension;
+  const base = player.location;
+  const candidates = [
+    add(add(base, { x: 0, y: 1.62, z: 0 }), scale(dir, 1.6)),
+    add(add(base, { x: 0, y: 1.4, z: 0 }), scale(dir, 2.2)),
+    add(base, { x: 0, y: 2.2, z: 0 }),
+    add(base, scale(dir, 2.5)),
+  ];
+
+  /** @type {Error | undefined} */
+  let lastErr;
+  for (const typeId of [MISSILE, "minecraft:snowball"]) {
+    for (const loc of candidates) {
+      try {
+        const e = dim.spawnEntity(typeId, loc);
+        return e;
+      } catch (e) {
+        lastErr = /** @type {Error} */ (e);
+      }
+    }
+  }
+  throw lastErr ?? new Error("spawn failed");
+}
+
 /** @param {import("@minecraft/server").Player} player */
 function fireMissile(player) {
   if (!hasAmmo(player)) {
@@ -224,35 +253,51 @@ function fireMissile(player) {
     } catch {}
     return;
   }
+
+  const dir = norm(player.getViewDirection());
+  const target = pickTarget(player);
+
+  let missile;
+  try {
+    missile = spawnMissileEntity(player, dir);
+  } catch (e) {
+    console.warn(`[guided] fire ${e}`);
+    try {
+      player.sendMessage(`§c无法生成导弹: ${e}`);
+    } catch {}
+    return;
+  }
+
   if (!consumeAmmo(player)) {
+    try {
+      missile.remove();
+    } catch {}
     try {
       player.sendMessage("§c弹药消耗失败");
     } catch {}
     return;
   }
 
-  const eye = add(player.location, { x: 0, y: 1.62, z: 0 });
-  const dir = norm(player.getViewDirection());
-  const spawn = add(eye, scale(dir, 1.4));
-  const target = pickTarget(player);
-
   try {
-    const missile = player.dimension.spawnEntity(MISSILE, spawn);
     const proj = missile.getComponent("minecraft:projectile");
-    if (!proj) {
+    if (proj) {
       try {
-        player.sendMessage("§c导弹实体缺少 projectile 组件");
+        proj.owner = player;
       } catch {}
-      missile.remove();
-      return;
+      try {
+        proj.gravity = 0;
+      } catch {}
+      try {
+        proj.shoot(scale(dir, SPEED), { uncertainty: 0 });
+      } catch {
+        proj.shoot(scale(dir, SPEED));
+      }
+    } else {
+      try {
+        missile.clearVelocity();
+        missile.applyImpulse(scale(dir, SPEED));
+      } catch {}
     }
-    try {
-      proj.owner = player;
-    } catch {}
-    try {
-      proj.gravity = 0;
-    } catch {}
-    proj.shoot(scale(dir, SPEED), { uncertainty: 0 });
 
     tracks.set(missile.id, {
       missile,
@@ -267,9 +312,9 @@ function fireMissile(player) {
       player.sendMessage("§e导弹直飞（未锁定目标，对准生物再试）");
     }
   } catch (e) {
-    console.warn(`[guided] fire ${e}`);
+    console.warn(`[guided] shoot ${e}`);
     try {
-      player.sendMessage(`§c无法生成导弹: ${e}`);
+      player.sendMessage(`§c导弹发射异常: ${e}`);
     } catch {}
   }
 }
@@ -368,8 +413,8 @@ system.runInterval(() => {
 }, 1);
 
 world.afterEvents.projectileHitBlock.subscribe((ev) => {
-  if (ev.projectile?.typeId !== MISSILE) return;
-  const id = ev.projectile.id;
+  const id = ev.projectile?.id;
+  if (!id || (!tracks.has(id) && ev.projectile?.typeId !== MISSILE)) return;
   if (exploded.has(id)) return;
   exploded.add(id);
   tracks.delete(id);
@@ -380,8 +425,8 @@ world.afterEvents.projectileHitBlock.subscribe((ev) => {
 });
 
 world.afterEvents.projectileHitEntity.subscribe((ev) => {
-  if (ev.projectile?.typeId !== MISSILE) return;
-  const id = ev.projectile.id;
+  const id = ev.projectile?.id;
+  if (!id || (!tracks.has(id) && ev.projectile?.typeId !== MISSILE)) return;
   if (exploded.has(id)) return;
   exploded.add(id);
   tracks.delete(id);

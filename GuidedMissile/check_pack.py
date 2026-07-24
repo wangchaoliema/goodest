@@ -60,7 +60,11 @@ proj = load(BP / "entities" / "missile.json")
 ent = proj.get("minecraft:entity", {})
 need(ent.get("description", {}).get("identifier") == "guided:missile", "entity id")
 grav = ent.get("components", {}).get("minecraft:projectile", {}).get("gravity")
-need(float(grav) == 0.0, "missile gravity must be 0")
+need(abs(float(grav) - 0.0) < 1e-6 or float(grav) == 0, "missile gravity must be 0")
+need(
+    ent.get("description", {}).get("runtime_identifier") == "minecraft:snowball",
+    "runtime_identifier snowball helps spawn/projectile",
+)
 
 recipe = load(BP / "recipes" / "missile_launcher.json")
 need(

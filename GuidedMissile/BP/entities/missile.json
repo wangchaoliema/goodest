@@ -3,6 +3,7 @@
   "minecraft:entity": {
     "description": {
       "identifier": "guided:missile",
+      "runtime_identifier": "minecraft:snowball",
       "is_experimental": false,
       "is_summonable": true,
       "is_spawnable": false,
@@ -20,26 +21,9 @@
           "use_motion_prediction_hints": true
         }
       },
-      "minecraft:dimension_bound": {},
-      "minecraft:physics": {},
-      "minecraft:projectile": {
-        "anchor": 1,
-        "gravity": 0.0,
-        "power": 2.5,
-        "hit_sound": "random.explode",
-        "on_hit": {
-          "impact_damage": {
-            "damage": 2,
-            "knockback": true,
-            "destroy_on_hit": false
-          }
-        },
-        "offset": [0, -0.1, 0],
-        "should_bounce": false,
-        "uncertainty_base": 0,
-        "uncertainty_multiplier": 0,
-        "isolated_physics": true,
-        "owner_launch_immunity_ticks": 8
+      "minecraft:physics": {
+        "has_collision": true,
+        "has_gravity": false
       },
       "minecraft:pushable": {
         "is_pushable": false,
@@ -50,6 +34,24 @@
           "cause": "all",
           "deals_damage": "no"
         }
+      },
+      "minecraft:projectile": {
+        "on_hit": {
+          "impact_damage": {
+            "damage": 2,
+            "knockback": true,
+            "destroy_on_hit": false
+          }
+        },
+        "power": 2.5,
+        "gravity": 0.0,
+        "uncertainty_base": 0,
+        "uncertainty_multiplier": 0,
+        "shoot_sound": "random.bow",
+        "hit_sound": "random.explode",
+        "anchor": 1,
+        "should_bounce": false,
+        "multiple_targets": false
       },
       "minecraft:type_family": {
         "family": ["missile", "inanimate", "projectile"]
