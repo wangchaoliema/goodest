@@ -1,0 +1,27 @@
+{
+  "format_version": "1.26.30",
+  "minecraft:item": {
+    "description": {
+      "identifier": "gms:laser_designator",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:max_stack_size": 1,
+      "minecraft:icon": {
+        "textures": {
+          "default": "gms_laser_des"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "item.gms:laser_designator.name"
+      },
+      "minecraft:use_modifiers": {
+        "use_duration": 3600,
+        "movement_modifier": 0.85
+      },
+      "minecraft:use_animation": "bow"
+    }
+  }
+}

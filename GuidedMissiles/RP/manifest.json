@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "制导导弹系统",
+    "description": "制导导弹视觉与物品图标。配合行为包使用。Minecraft 1.26.33+",
+    "uuid": "732f6dd7-1c95-43ca-a559-1baf28819067",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 26, 30]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "eebd7886-80ee-4772-99c0-ddd81bfde2f9",
+      "version": [1, 0, 0]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "format_version": "1.26.30",
+  "minecraft:item": {
+    "description": {
+      "identifier": "gms:targeting_tablet",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:max_stack_size": 1,
+      "minecraft:icon": {
+        "textures": {
+          "default": "gms_tablet"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "item.gms:targeting_tablet.name"
+      }
+    }
+  }
+}

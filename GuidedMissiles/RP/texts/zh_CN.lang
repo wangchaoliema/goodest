@@ -1,0 +1,15 @@
+pack.name=制导导弹系统
+pack.description=红外/雷达/激光/GPS 制导导弹（需 Beta APIs）
+item.gms:heat_seeker_missile.name=红外制导导弹
+item.gms:radar_guided_missile.name=雷达制导导弹
+item.gms:laser_guided_missile.name=激光制导导弹
+item.gms:gps_guided_missile.name=GPS制导导弹
+item.gms:radar_designator.name=雷达指示器
+item.gms:laser_designator.name=激光指示器
+item.gms:targeting_tablet.name=目标定位平板
+item.gms:seeker_head.name=制导头
+entity.gms:heat_seeker.name=红外导弹
+entity.gms:radar_guided.name=雷达导弹
+entity.gms:laser_guided.name=激光导弹
+entity.gms:gps_guided.name=GPS导弹
+entity.gms:cluster_bomblet.name=集束子弹

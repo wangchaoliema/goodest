@@ -1,0 +1,32 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "gms:radar_guided",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/blocks/lapis_block"
+      },
+      "geometry": {
+        "default": "geometry.gms.missile"
+      },
+      "animations": {
+        "fly": "animation.gms.missile.fly"
+      },
+      "scripts": {
+        "animate": [
+          "fly"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.gms.missile"
+      ],
+      "spawn_egg": {
+        "base_color": "#cc3333",
+        "overlay_color": "#222222"
+      }
+    }
+  }
+}

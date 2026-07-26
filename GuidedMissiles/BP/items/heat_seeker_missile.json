@@ -1,0 +1,22 @@
+{
+  "format_version": "1.26.30",
+  "minecraft:item": {
+    "description": {
+      "identifier": "gms:heat_seeker_missile",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:max_stack_size": 16,
+      "minecraft:icon": {
+        "textures": {
+          "default": "gms_heat_seeker"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "item.gms:heat_seeker_missile.name"
+      }
+    }
+  }
+}
