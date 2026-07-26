@@ -8,6 +8,7 @@ import {
   ItemStack,
   GameMode,
   EquipmentSlot,
+  EasingType,
 } from "@minecraft/server";
 import { ModalFormData } from "@minecraft/server-ui";
 
@@ -16,8 +17,29 @@ const LIFE_TICKS = 30 * 20;
 const LOCK_TICKS = 40; // 2s radar lock
 const HEAT_RANGE = 48;
 const RADAR_RANGE = 128;
-const LASER_RANGE = 96;
+const LASER_RANGE = 96; // unaimed / sneak fallback
+const LASER_RANGE_SCOPED = 256; // spyglass hold — BVR laser designate
+const LASER_FOV = 10; // ~vanilla spyglass zoom
 const N_PN = 4; // proportional navigation constant
+
+// Custom item components must register in startup (before world load)
+system.beforeEvents.startup.subscribe((init) => {
+  init.itemComponentRegistry.registerCustomComponent("gms:use", {
+    onUse(event) {
+      const player = event.source;
+      const typeId = event.itemStack?.typeId;
+      if (!player || !typeId) return;
+      // defer out of early/restricted custom-component context
+      system.run(() => {
+        try {
+          handleGmsUse(player, typeId);
+        } catch (e) {
+          console.warn(`[gms] onUse ${e}`);
+        }
+      });
+    },
+  });
+});
 
 const IDS = {
   heat: `${NS}:heat_seeker`,
@@ -447,9 +469,8 @@ function tickMissile(ent, state) {
   } else if (state.typeId === IDS.laser) {
     const owner = playerById(state.ownerId);
     if (owner?.isValid && laserActive.get(owner.id)) {
-      const ray = viewRayPoint(owner, LASER_RANGE);
+      const ray = viewRayPoint(owner, laserRangeFor(owner));
       targetPos = ray.pos;
-      // beam FX for operator
       try {
         owner.spawnParticle("minecraft:end_rod", ray.pos);
       } catch {}
@@ -558,65 +579,151 @@ system.runInterval(() => {
   }
 }, 1);
 
-// --- item use: launch / tools ---
-world.afterEvents.itemUse.subscribe((ev) => {
-  const player = ev.source;
-  const id = ev.itemStack?.typeId;
+/** @returns {number} laser ray distance for this player */
+function laserRangeFor(player) {
+  return designatorHolding.has(player.id) || laserActive.get(player.id)
+    ? LASER_RANGE_SCOPED
+    : LASER_RANGE;
+}
+
+function applySpyglassFov(player, enable) {
+  const ease = (() => {
+    try {
+      return { easeTime: 0.12, easeType: EasingType.Linear };
+    } catch {
+      return { easeTime: 0.12 };
+    }
+  })();
+  try {
+    if (enable) player.camera.setFov({ fov: LASER_FOV, easeOptions: ease });
+    else player.camera.setFov({ easeOptions: ease });
+    return;
+  } catch {}
+  try {
+    if (enable) player.camera.setFov({ fov: LASER_FOV });
+    else player.camera.setFov({});
+  } catch {
+    // last resort: camera command (may require education/cheats in some worlds)
+    try {
+      player.runCommand(enable ? `camera @s fov_set ${LASER_FOV} 0.12 linear` : "camera @s fov_clear 0.12 linear");
+    } catch {}
+  }
+}
+
+function startLaserScope(player) {
+  designatorHolding.add(player.id);
+  laserActive.set(player.id, true);
+  applySpyglassFov(player, true);
+  try {
+    player.onScreenDisplay.setActionBar(
+      `§a望远镜激光 §f${LASER_RANGE_SCOPED}m §7— 按住右键照射`
+    );
+  } catch {}
+  paintLaserBeam(player);
+}
+
+function stopLaserScope(player) {
+  designatorHolding.delete(player.id);
+  laserActive.delete(player.id);
+  applySpyglassFov(player, false);
+}
+
+/** debounce double-fire from custom component + itemUse both running */
+/** @type {Map<string, number>} */
+const useGate = new Map();
+
+/** Unified right-click handler (custom component + itemUse fallback). */
+function handleGmsUse(player, id) {
   if (!id?.startsWith(`${NS}:`)) return;
 
+  const gateKey = `${player.id}|${id}`;
+  const tick = system.currentTick;
+  if ((useGate.get(gateKey) ?? -999) + 8 > tick) return;
+  useGate.set(gateKey, tick);
+
+  if (id === IDS.tablet) {
+    // Forms fail if shown in the same tick as item use — delay open
+    try {
+      player.onScreenDisplay.setActionBar("§e正在打开目标定位平板…");
+    } catch {}
+    system.runTimeout(() => {
+      openTablet(player).catch((e) => console.warn(`[gms] tablet ${e}`));
+    }, 10);
+    return;
+  }
+
+  if (id === IDS.radarDes) {
+    designatorHolding.add(player.id);
+    tryRadarLock(player);
+    return;
+  }
+
+  if (id === IDS.laserDes) {
+    startLaserScope(player);
+    return;
+  }
+
+  if (id === IDS.itemHeat) {
+    if (!isCreative(player) && !consumeOne(player, id)) {
+      player.sendMessage("§c没有红外导弹");
+      return;
+    }
+    const m = launchFromPlayer(player, IDS.heat);
+    player.sendMessage(
+      m ? "§6红外导弹已发射 — 搜寻高温目标" : "§c发射失败（实体未生成）"
+    );
+    return;
+  }
+
+  if (id === IDS.itemRadar) {
+    const lock = radarLocks.get(player.id);
+    if (!lock || lock.progress < LOCK_TICKS) {
+      player.sendMessage("§c需要雷达锁定（指示器对准目标保持 2 秒）");
+      return;
+    }
+    if (!isCreative(player) && !consumeOne(player, id)) {
+      player.sendMessage("§c没有雷达导弹");
+      return;
+    }
+    const tgt = playerById(lock.targetId);
+    const m = launchFromPlayer(player, IDS.radar, {
+      targetId: lock.targetId,
+      targetPos: tgt ? { ...tgt.location } : undefined,
+    });
+    player.sendMessage(
+      m ? "§b雷达导弹已发射 — 超视距追踪" : "§c发射失败（实体未生成）"
+    );
+    return;
+  }
+
+  if (id === IDS.itemLaser) {
+    if (!isCreative(player) && !consumeOne(player, id)) {
+      player.sendMessage("§c没有激光导弹");
+      return;
+    }
+    const m = launchFromPlayer(player, IDS.laser);
+    player.sendMessage(
+      m
+        ? "§a激光导弹已发射 — 用激光指示器（望远镜）持续照射引导"
+        : "§c发射失败（实体未生成）"
+    );
+    return;
+  }
+
+  if (id === IDS.itemGps) {
+    player.sendMessage("§e请右键「目标定位平板」输入坐标并发射 GPS 导弹");
+  }
+}
+
+// Fallback if custom component path misses an event
+world.afterEvents.itemUse.subscribe((ev) => {
+  const id = ev.itemStack?.typeId;
+  if (!id?.startsWith(`${NS}:`)) return;
   system.run(() => {
     try {
-      if (id === IDS.tablet) {
-        openTablet(player);
-        return;
-      }
-      if (id === IDS.radarDes) {
-        designatorHolding.add(player.id);
-        tryRadarLock(player);
-        return;
-      }
-      if (id === IDS.laserDes) {
-        // hold RMB is primary (itemStartUse); tap also arms beam briefly
-        designatorHolding.add(player.id);
-        laserActive.set(player.id, true);
-        try {
-          player.onScreenDisplay.setActionBar("§a激光指示器 — 按住右键持续照射");
-        } catch {}
-        paintLaserBeam(player);
-        return;
-      }
-      if (id === IDS.itemHeat) {
-        if (!isCreative(player) && !consumeOne(player, id)) return;
-        launchFromPlayer(player, IDS.heat);
-        player.sendMessage("§6红外导弹已发射 — 搜寻高温目标");
-        return;
-      }
-      if (id === IDS.itemRadar) {
-        const lock = radarLocks.get(player.id);
-        if (!lock || lock.progress < LOCK_TICKS) {
-          player.sendMessage("§c需要雷达锁定（指示器对准目标保持 2 秒）");
-          return;
-        }
-        if (!isCreative(player) && !consumeOne(player, id)) return;
-        const tgt = playerById(lock.targetId);
-        launchFromPlayer(player, IDS.radar, {
-          targetId: lock.targetId,
-          targetPos: tgt ? { ...tgt.location } : undefined,
-        });
-        player.sendMessage("§b雷达导弹已发射 — 超视距追踪");
-        return;
-      }
-      if (id === IDS.itemLaser) {
-        if (!isCreative(player) && !consumeOne(player, id)) return;
-        launchFromPlayer(player, IDS.laser);
-        player.sendMessage("§a激光导弹已发射 — 用激光指示器持续照射引导");
-        return;
-      }
-      if (id === IDS.itemGps) {
-        player.sendMessage("§e请使用目标定位平板输入坐标并发射 GPS 导弹");
-      }
+      handleGmsUse(ev.source, id);
     } catch (e) {
-      console.warn(`[gms] use ${e}`);
+      console.warn(`[gms] itemUse ${e}`);
     }
   });
 });
@@ -624,13 +731,7 @@ world.afterEvents.itemUse.subscribe((ev) => {
 world.afterEvents.itemStartUse.subscribe((ev) => {
   const id = ev.itemStack?.typeId;
   const player = ev.source;
-  if (id === IDS.laserDes) {
-    designatorHolding.add(player.id);
-    laserActive.set(player.id, true);
-    try {
-      player.onScreenDisplay.setActionBar("§a激光指示器 — 照射中");
-    } catch {}
-  }
+  if (id === IDS.laserDes) startLaserScope(player);
   if (id === IDS.radarDes) {
     designatorHolding.add(player.id);
     tryRadarLock(player, true);
@@ -640,25 +741,31 @@ world.afterEvents.itemStartUse.subscribe((ev) => {
 world.afterEvents.itemStopUse.subscribe((ev) => {
   const player = ev.source;
   const id = ev.itemStack?.typeId;
-  designatorHolding.delete(player.id);
-  if (id === IDS.laserDes || id === undefined) {
-    laserActive.delete(player.id);
+  if (id === IDS.laserDes || laserActive.has(player.id)) {
+    stopLaserScope(player);
+  } else {
+    designatorHolding.delete(player.id);
   }
 });
 
 /** paint end-rod beam along view ray (operator-only particles) */
 function paintLaserBeam(player) {
-  const ray = viewRayPoint(player, LASER_RANGE);
+  const range = laserRangeFor(player);
+  const ray = viewRayPoint(player, range);
   try {
     const dir = player.getViewDirection();
     const head = player.getHeadLocation();
-    const max = Math.max(2, Math.min(ray.dist ?? LASER_RANGE, LASER_RANGE));
-    for (let i = 1; i < max; i += 1.5) {
+    const max = Math.max(2, Math.min(ray.dist ?? range, range));
+    // denser near crosshair, sparser down the beam (perf)
+    for (let i = 2; i < max; i += i < 32 ? 2 : 4) {
       player.spawnParticle("minecraft:end_rod", add(head, scale(dir, i)));
     }
     player.spawnParticle("minecraft:basic_crit_particle", ray.pos);
+    const tag = ray.entity
+      ? ray.entity.typeId.replace("minecraft:", "")
+      : "落点";
     player.onScreenDisplay.setActionBar(
-      `§a激光照射 §f${max.toFixed(0)}m §7→ 引导激光导弹`
+      `§a瞄准 ${max.toFixed(0)}m §f→ ${tag} §7[激光制导]`
     );
   } catch {}
 }
@@ -702,13 +809,16 @@ system.runInterval(() => {
     const holding = designatorHolding.has(player.id);
 
     if (item?.typeId === IDS.laserDes) {
-      // RMB hold (startUse) or sneak fallback
       if (holding || laserActive.get(player.id) || player.isSneaking) {
-        laserActive.set(player.id, true);
+        if (!laserActive.get(player.id)) {
+          // sneak fallback without prior startUse — still zoom
+          laserActive.set(player.id, true);
+          applySpyglassFov(player, true);
+        }
         paintLaserBeam(player);
       }
-    } else if (laserActive.has(player.id) && !holding) {
-      laserActive.delete(player.id);
+    } else if (laserActive.has(player.id)) {
+      stopLaserScope(player);
     }
 
     if (item?.typeId === IDS.radarDes && (holding || player.isSneaking)) {

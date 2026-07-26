@@ -16,7 +16,8 @@
       },
       "minecraft:display_name": {
         "value": "item.gms:heat_seeker_missile.name"
-      }
+      },
+      "gms:use": {}
     }
   }
 }

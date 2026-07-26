@@ -81,15 +81,27 @@ for item in [
 ]:
     need((BP / "items" / f"{item}.json").is_file(), f"missing item {item}")
 
-# designators must be hold-usable (food/consumable) or RMB never fires Script events
-for des in ("laser_designator", "radar_designator"):
-    comps = load(BP / "items" / f"{des}.json").get("minecraft:item", {}).get("components", {})
-    need(
-        "minecraft:food" in comps or "minecraft:consumable" in comps,
-        f"{des} needs food/consumable so right-click use works",
-    )
-need("paintLaserBeam" in text, "laser beam helper missing")
-need("itemStartUse" in text, "must listen itemStartUse for hold laser")
+# interactive items use custom component gms:use (1.21.90+ / 1.26 style)
+for item in (
+    "heat_seeker_missile",
+    "radar_guided_missile",
+    "laser_guided_missile",
+    "gps_guided_missile",
+    "targeting_tablet",
+    "laser_designator",
+    "radar_designator",
+):
+    comps = load(BP / "items" / f"{item}.json").get("minecraft:item", {}).get("components", {})
+    need("gms:use" in comps, f"{item} missing gms:use custom component")
+
+laser = load(BP / "items" / "laser_designator.json").get("minecraft:item", {}).get("components", {})
+need(laser.get("minecraft:use_animation") == "spyglass", "laser must use spyglass animation")
+need("minecraft:use_modifiers" in laser, "laser needs use_modifiers for hold/zoom")
+need("registerCustomComponent" in text, "must register gms:use in startup")
+need("handleGmsUse" in text, "unified use handler missing")
+need("setFov" in text, "spyglass FOV zoom missing")
+need("LASER_RANGE_SCOPED" in text, "scoped laser range missing")
+need("openTablet" in text and "runTimeout" in text, "tablet must defer UI open")
 
 rp = load(RP / "manifest.json")
 need(rp.get("header", {}).get("uuid") == "732f6dd7-1c95-43ca-a559-1baf28819067", "RP uuid mismatch vs BP dep")

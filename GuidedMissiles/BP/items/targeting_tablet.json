@@ -16,7 +16,9 @@
       },
       "minecraft:display_name": {
         "value": "item.gms:targeting_tablet.name"
-      }
+      },
+      "gms:use": {},
+      "minecraft:hand_equipped": false
     }
   }
 }

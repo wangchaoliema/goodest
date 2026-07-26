@@ -16,7 +16,8 @@
       },
       "minecraft:display_name": {
         "value": "item.gms:gps_guided_missile.name"
-      }
+      },
+      "gms:use": {}
     }
   }
 }
