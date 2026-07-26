@@ -81,6 +81,16 @@ for item in [
 ]:
     need((BP / "items" / f"{item}.json").is_file(), f"missing item {item}")
 
+# designators must be hold-usable (food/consumable) or RMB never fires Script events
+for des in ("laser_designator", "radar_designator"):
+    comps = load(BP / "items" / f"{des}.json").get("minecraft:item", {}).get("components", {})
+    need(
+        "minecraft:food" in comps or "minecraft:consumable" in comps,
+        f"{des} needs food/consumable so right-click use works",
+    )
+need("paintLaserBeam" in text, "laser beam helper missing")
+need("itemStartUse" in text, "must listen itemStartUse for hold laser")
+
 rp = load(RP / "manifest.json")
 need(rp.get("header", {}).get("uuid") == "732f6dd7-1c95-43ca-a559-1baf28819067", "RP uuid mismatch vs BP dep")
 

@@ -50,6 +50,9 @@ const missiles = new Map();
 const radarLocks = new Map();
 /** @type {Map<string, boolean>} */
 const laserActive = new Map();
+/** players currently holding RMB on laser/radar designator */
+/** @type {Set<string>} */
+const designatorHolding = new Set();
 /** @type {Map<string, string>} */
 const preferredWarhead = new Map();
 /** @type {Map<string, { x: number, y: number, z: number }>} */
@@ -568,16 +571,18 @@ world.afterEvents.itemUse.subscribe((ev) => {
         return;
       }
       if (id === IDS.radarDes) {
+        designatorHolding.add(player.id);
         tryRadarLock(player);
         return;
       }
       if (id === IDS.laserDes) {
-        // continuous use handled by start/stop; tap toggles beam assist
+        // hold RMB is primary (itemStartUse); tap also arms beam briefly
+        designatorHolding.add(player.id);
         laserActive.set(player.id, true);
-        system.runTimeout(() => {
-          // short tap pulse if not held via startUse
-          if (!player.isValid) return;
-        }, 1);
+        try {
+          player.onScreenDisplay.setActionBar("§a激光指示器 — 按住右键持续照射");
+        } catch {}
+        paintLaserBeam(player);
         return;
       }
       if (id === IDS.itemHeat) {
@@ -617,19 +622,46 @@ world.afterEvents.itemUse.subscribe((ev) => {
 });
 
 world.afterEvents.itemStartUse.subscribe((ev) => {
-  if (ev.itemStack?.typeId === IDS.laserDes) {
-    laserActive.set(ev.source.id, true);
+  const id = ev.itemStack?.typeId;
+  const player = ev.source;
+  if (id === IDS.laserDes) {
+    designatorHolding.add(player.id);
+    laserActive.set(player.id, true);
+    try {
+      player.onScreenDisplay.setActionBar("§a激光指示器 — 照射中");
+    } catch {}
   }
-  if (ev.itemStack?.typeId === IDS.radarDes) {
-    tryRadarLock(ev.source, true);
+  if (id === IDS.radarDes) {
+    designatorHolding.add(player.id);
+    tryRadarLock(player, true);
   }
 });
 
 world.afterEvents.itemStopUse.subscribe((ev) => {
-  if (ev.itemStack?.typeId === IDS.laserDes) {
-    laserActive.delete(ev.source.id);
+  const player = ev.source;
+  const id = ev.itemStack?.typeId;
+  designatorHolding.delete(player.id);
+  if (id === IDS.laserDes || id === undefined) {
+    laserActive.delete(player.id);
   }
 });
+
+/** paint end-rod beam along view ray (operator-only particles) */
+function paintLaserBeam(player) {
+  const ray = viewRayPoint(player, LASER_RANGE);
+  try {
+    const dir = player.getViewDirection();
+    const head = player.getHeadLocation();
+    const max = Math.max(2, Math.min(ray.dist ?? LASER_RANGE, LASER_RANGE));
+    for (let i = 1; i < max; i += 1.5) {
+      player.spawnParticle("minecraft:end_rod", add(head, scale(dir, i)));
+    }
+    player.spawnParticle("minecraft:basic_crit_particle", ray.pos);
+    player.onScreenDisplay.setActionBar(
+      `§a激光照射 §f${max.toFixed(0)}m §7→ 引导激光导弹`
+    );
+  } catch {}
+}
 
 function tryRadarLock(player, holding = false) {
   const ray = viewRayPoint(player, RADAR_RANGE);
@@ -663,27 +695,23 @@ function tryRadarLock(player, holding = false) {
   }
 }
 
-// hold-to-lock: while using radar designator each tick
+// hold-to-use designators each tick
 system.runInterval(() => {
   for (const player of world.getPlayers()) {
     const item = handItem(player);
+    const holding = designatorHolding.has(player.id);
+
     if (item?.typeId === IDS.laserDes) {
-      if (laserActive.get(player.id) || player.isSneaking) {
+      // RMB hold (startUse) or sneak fallback
+      if (holding || laserActive.get(player.id) || player.isSneaking) {
         laserActive.set(player.id, true);
-        const ray = viewRayPoint(player, LASER_RANGE);
-        try {
-          const dir = player.getViewDirection();
-          const head = player.getHeadLocation();
-          for (let i = 2; i < (ray.dist ?? LASER_RANGE); i += 2) {
-            player.spawnParticle("minecraft:end_rod", add(head, scale(dir, i)));
-          }
-        } catch {}
+        paintLaserBeam(player);
       }
-    } else if (laserActive.has(player.id)) {
+    } else if (laserActive.has(player.id) && !holding) {
       laserActive.delete(player.id);
     }
 
-    if (item?.typeId === IDS.radarDes && player.isSneaking) {
+    if (item?.typeId === IDS.radarDes && (holding || player.isSneaking)) {
       tryRadarLock(player, true);
     }
   }

@@ -17,9 +17,20 @@
       "minecraft:display_name": {
         "value": "item.gms:laser_designator.name"
       },
+      "minecraft:hand_equipped": true,
+      "minecraft:food": {
+        "nutrition": 0,
+        "saturation_modifier": 0,
+        "can_always_eat": true
+      },
+      "minecraft:consumable": {
+        "consume_duration": 99999,
+        "animation": "bow",
+        "has_consume_particles": false
+      },
       "minecraft:use_modifiers": {
-        "use_duration": 3600,
-        "movement_modifier": 0.85
+        "use_duration": 99999,
+        "movement_modifier": 1.0
       },
       "minecraft:use_animation": "bow"
     }
