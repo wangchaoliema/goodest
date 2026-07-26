@@ -8,7 +8,6 @@ import {
   ItemStack,
   GameMode,
   EquipmentSlot,
-  EasingType,
 } from "@minecraft/server";
 import { ModalFormData } from "@minecraft/server-ui";
 
@@ -275,13 +274,65 @@ function viewRayPoint(player, maxDist) {
 function spawnMissile(typeId, owner, origin, vel, extra = {}) {
   const def = MISSILE_TYPES.find((m) => m.id === typeId) ?? MISSILE_TYPES[0];
   const warhead = extra.warhead ?? preferredWarhead.get(owner.id) ?? "he";
+  const dim = owner.dimension;
+  const tries = [
+    origin,
+    add(owner.getHeadLocation(), scale(norm(vel), 0.6)),
+    add(owner.location, v(0, 1.6, 0)),
+    add(owner.location, v(0, 1.0, 0)),
+  ];
+
   let ent;
-  try {
-    ent = owner.dimension.spawnEntity(typeId, origin);
-  } catch (e) {
-    console.warn(`[gms] spawn ${typeId}: ${e}`);
-    return;
+  let lastErr = "";
+  for (const pos of tries) {
+    const loc = { x: pos.x, y: pos.y, z: pos.z };
+    try {
+      ent = dim.spawnEntity(typeId, loc);
+      if (ent) break;
+    } catch (e) {
+      lastErr = String(e);
+    }
   }
+
+  // Fallback: /summon then pick nearest (works when spawnEntity rejects location)
+  if (!ent) {
+    try {
+      const p = tries[0];
+      dim.runCommand(
+        `summon ${typeId} ${p.x.toFixed(3)} ${p.y.toFixed(3)} ${p.z.toFixed(3)}`
+      );
+      const found = dim.getEntities({
+        type: typeId,
+        location: p,
+        maxDistance: 4,
+        closest: 1,
+      });
+      ent = found[0];
+    } catch (e) {
+      lastErr = `${lastErr} | summon: ${e}`;
+    }
+  }
+
+  if (!ent) {
+    console.warn(`[gms] spawn fail ${typeId}: ${lastErr}`);
+    try {
+      owner.sendMessage(`§c生成失败 ${typeId}: §7${lastErr || "未知错误"}`);
+      owner.sendMessage("§e请确认行为包+资源包都启用，并打开 Beta APIs；创造物品栏应能看到导弹刷怪蛋");
+    } catch {}
+    return undefined;
+  }
+
+  // Prefer script-driven flight; clear vanilla projectile push if present
+  try {
+    const proj = ent.getComponent("minecraft:projectile");
+    if (proj) {
+      proj.owner = owner;
+      const speed = def.speed;
+      const d = norm(vel);
+      proj.shoot(v(d.x * speed, d.y * speed, d.z * speed));
+    }
+  } catch {}
+
   const state = {
     id: ent.id,
     typeId,
@@ -305,7 +356,8 @@ function spawnMissile(typeId, owner, origin, vel, extra = {}) {
 function launchFromPlayer(player, typeId, extra = {}) {
   const head = player.getHeadLocation();
   const dir = player.getViewDirection();
-  const origin = add(head, scale(dir, 1.2));
+  // slightly forward + up to avoid wall/floor collision at spawn
+  const origin = add(add(head, scale(dir, 0.8)), v(0, 0.15, 0));
   return spawnMissile(typeId, player, origin, dir, extra);
 }
 
@@ -587,27 +639,18 @@ function laserRangeFor(player) {
 }
 
 function applySpyglassFov(player, enable) {
-  const ease = (() => {
-    try {
-      return { easeTime: 0.12, easeType: EasingType.Linear };
-    } catch {
-      return { easeTime: 0.12 };
-    }
-  })();
-  try {
-    if (enable) player.camera.setFov({ fov: LASER_FOV, easeOptions: ease });
-    else player.camera.setFov({ easeOptions: ease });
-    return;
-  } catch {}
   try {
     if (enable) player.camera.setFov({ fov: LASER_FOV });
     else player.camera.setFov({});
-  } catch {
-    // last resort: camera command (may require education/cheats in some worlds)
-    try {
-      player.runCommand(enable ? `camera @s fov_set ${LASER_FOV} 0.12 linear` : "camera @s fov_clear 0.12 linear");
-    } catch {}
-  }
+    return;
+  } catch {}
+  try {
+    player.runCommand(
+      enable
+        ? `camera @s fov_set ${LASER_FOV} 0.12 linear`
+        : "camera @s fov_clear 0.12 linear"
+    );
+  } catch {}
 }
 
 function startLaserScope(player) {
@@ -642,13 +685,12 @@ function handleGmsUse(player, id) {
   useGate.set(gateKey, tick);
 
   if (id === IDS.tablet) {
-    // Forms fail if shown in the same tick as item use — delay open
     try {
-      player.onScreenDisplay.setActionBar("§e正在打开目标定位平板…");
+      player.onScreenDisplay.setActionBar("§e松开按键，正在打开平板…");
+      player.sendMessage("§e正在打开目标定位平板…");
     } catch {}
-    system.runTimeout(() => {
-      openTablet(player).catch((e) => console.warn(`[gms] tablet ${e}`));
-    }, 10);
+    // UserBusy if UI opens while still using the item — retry after release
+    openTabletReliable(player);
     return;
   }
 
@@ -827,14 +869,14 @@ system.runInterval(() => {
   }
 }, 1);
 
-async function openTablet(player) {
+function buildTabletForm(player) {
   const prev = gpsCoords.get(player.id) ?? {
     x: Math.floor(player.location.x),
     y: Math.floor(player.location.y),
     z: Math.floor(player.location.z),
   };
   const wh = preferredWarhead.get(player.id) ?? "he";
-  const form = new ModalFormData()
+  return new ModalFormData()
     .title("目标定位平板")
     .textField("X 坐标", "X", String(prev.x))
     .textField("Y 坐标", "Y", String(prev.y))
@@ -845,14 +887,41 @@ async function openTablet(player) {
       3
     )
     .dropdown("战斗部", ["高爆 (HE)", "钻地", "集束"], Math.max(0, WARHEADS.indexOf(wh)));
+}
 
-  let res;
-  try {
-    res = await form.show(player);
-  } catch (e) {
-    console.warn(`[gms] ui ${e}`);
+/** Retry ModalForm until not UserBusy (right-click UI conflict). */
+async function openTabletReliable(player) {
+  for (let i = 0; i < 40; i++) {
+    await new Promise((resolve) => system.runTimeout(resolve, 2));
+    if (!player.isValid) return;
+    let res;
+    try {
+      res = await buildTabletForm(player).show(player);
+    } catch (e) {
+      console.warn(`[gms] ui ${e}`);
+      try {
+        player.sendMessage(`§c平板异常: ${e}`);
+      } catch {}
+      return;
+    }
+    if (res.canceled) {
+      // UserBusy while still in item-use UI — keep trying
+      if (String(res.cancelationReason) === "UserBusy") continue;
+      return;
+    }
+    await applyTabletResult(player, res);
     return;
   }
+  try {
+    player.sendMessage("§c平板打开失败：请先松开右键，再点一次平板");
+  } catch {}
+}
+
+async function openTablet(player) {
+  return openTabletReliable(player);
+}
+
+async function applyTabletResult(player, res) {
   if (res.canceled || !res.formValues) return;
 
   const x = Number(res.formValues[0]);
@@ -906,6 +975,13 @@ async function openTablet(player) {
 
 // give kit command-ish: /scriptevent gms:kit
 system.afterEvents.scriptEventReceive.subscribe((ev) => {
+  if (ev.id === "gms:testspawn") {
+    const p = ev.sourceEntity;
+    if (!p || p.typeId !== "minecraft:player") return;
+    const m = launchFromPlayer(p, IDS.heat);
+    p.sendMessage(m ? "§a testspawn OK "+m.id : "§c testspawn FAIL");
+    return;
+  }
   if (ev.id !== "gms:kit") return;
   const p = ev.sourceEntity;
   if (!p || p.typeId !== "minecraft:player") return;

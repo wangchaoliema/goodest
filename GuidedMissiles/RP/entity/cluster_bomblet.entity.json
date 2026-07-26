@@ -12,20 +12,12 @@
       "geometry": {
         "default": "geometry.gms.missile"
       },
-      "animations": {
-        "fly": "animation.gms.missile.fly"
-      },
-      "scripts": {
-        "animate": [
-          "fly"
-        ]
-      },
       "render_controllers": [
         "controller.render.gms.missile"
       ],
       "spawn_egg": {
-        "base_color": "#cc3333",
-        "overlay_color": "#222222"
+        "base_color": "#222222",
+        "overlay_color": "#aaaaaa"
       }
     }
   }

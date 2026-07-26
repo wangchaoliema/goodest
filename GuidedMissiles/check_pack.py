@@ -64,10 +64,13 @@ for name, ident in [
     ("gps_guided.json", "gms:gps_guided"),
 ]:
     ent = load(BP / "entities" / name)
-    got = ent.get("minecraft:entity", {}).get("description", {}).get("identifier")
+    desc = ent.get("minecraft:entity", {}).get("description", {})
+    comps = ent.get("minecraft:entity", {}).get("components", {})
+    got = desc.get("identifier")
     need(got == ident, f"{name} identifier {got!r} != {ident!r}")
-    phys = ent.get("minecraft:entity", {}).get("components", {}).get("minecraft:physics", {})
-    need(phys.get("has_gravity") is False, f"{name} should disable gravity for script flight")
+    need(desc.get("is_summonable") is True, f"{name} must be summonable for spawnEntity")
+    grav = comps.get("minecraft:projectile", {}).get("gravity")
+    need(grav is not None and float(grav) == 0.0, f"{name} projectile gravity must be 0")
 
 for item in [
     "heat_seeker_missile",

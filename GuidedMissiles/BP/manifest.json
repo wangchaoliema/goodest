@@ -4,27 +4,47 @@
     "name": "制导导弹系统",
     "description": "红外/雷达/激光/GPS 制导导弹。需启用 Beta APIs。适用于 Minecraft 1.26.33+",
     "uuid": "342eea49-fc6f-4d62-b3ac-9c4120087e3e",
-    "version": [1, 0, 0],
-    "min_engine_version": [1, 26, 30]
+    "version": [
+      1,
+      0,
+      2
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      30
+    ]
   },
   "modules": [
     {
       "type": "data",
       "uuid": "640cec0e-af27-48cb-b3f3-ba8fdb3e6963",
-      "version": [1, 0, 0]
+      "version": [
+        1,
+        0,
+        2
+      ]
     },
     {
       "type": "script",
       "language": "javascript",
       "uuid": "2c3741e3-4cd5-453c-b46d-f11e2629b7d7",
       "entry": "scripts/main.js",
-      "version": [1, 0, 0]
+      "version": [
+        1,
+        0,
+        2
+      ]
     }
   ],
   "dependencies": [
     {
       "uuid": "732f6dd7-1c95-43ca-a559-1baf28819067",
-      "version": [1, 0, 0]
+      "version": [
+        1,
+        0,
+        2
+      ]
     },
     {
       "module_name": "@minecraft/server",
