@@ -1,0 +1,28 @@
+{
+  "format_version": "1.26.30",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "gms:craft_targeting_tablet"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "III",
+      "IPI",
+      "III"
+    ],
+    "key": {
+      "I": {
+        "item": "minecraft:iron_ingot"
+      },
+      "P": {
+        "item": "minecraft:ender_pearl"
+      }
+    },
+    "result": {
+      "item": "gms:targeting_tablet",
+      "count": 1
+    }
+  }
+}

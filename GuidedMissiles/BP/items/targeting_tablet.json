@@ -1,0 +1,37 @@
+{
+  "format_version": "1.26.30",
+  "minecraft:item": {
+    "description": {
+      "identifier": "gms:targeting_tablet",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:max_stack_size": 1,
+      "minecraft:icon": {
+        "textures": {
+          "default": "gms_tablet"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "item.gms:targeting_tablet.name"
+      },
+      "gms:use": {},
+      "minecraft:food": {
+        "nutrition": 0,
+        "saturation_modifier": 0,
+        "can_always_eat": true
+      },
+      "minecraft:consumable": {
+        "consume_duration": 0.05,
+        "animation": "none",
+        "has_consume_particles": false
+      },
+      "minecraft:use_modifiers": {
+        "use_duration": 0.05,
+        "movement_modifier": 1.0
+      }
+    }
+  }
+}

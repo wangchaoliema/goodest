@@ -1,0 +1,31 @@
+{
+  "format_version": "1.26.30",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "gms:craft_seeker_head"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " R ",
+      "IEI",
+      " R "
+    ],
+    "key": {
+      "R": {
+        "item": "minecraft:redstone"
+      },
+      "I": {
+        "item": "minecraft:iron_ingot"
+      },
+      "E": {
+        "item": "minecraft:ender_eye"
+      }
+    },
+    "result": {
+      "item": "gms:seeker_head",
+      "count": 2
+    }
+  }
+}

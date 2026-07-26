@@ -1,0 +1,30 @@
+{
+  "resource_pack_name": "gms",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "gms_heat_seeker": {
+      "textures": "textures/items/fireball"
+    },
+    "gms_radar_missile": {
+      "textures": "textures/items/ender_eye"
+    },
+    "gms_laser_missile": {
+      "textures": "textures/items/amethyst_shard"
+    },
+    "gms_gps_missile": {
+      "textures": "textures/items/ender_pearl"
+    },
+    "gms_radar_des": {
+      "textures": "textures/items/compass_item"
+    },
+    "gms_laser_des": {
+      "textures": "textures/items/spyglass"
+    },
+    "gms_tablet": {
+      "textures": "textures/items/map_empty"
+    },
+    "gms_seeker_head": {
+      "textures": "textures/items/heart_of_the_sea"
+    }
+  }
+}

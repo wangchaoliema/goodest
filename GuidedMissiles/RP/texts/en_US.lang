@@ -1,0 +1,15 @@
+pack.name=Guided Missile System
+pack.description=IR / Radar / Laser / GPS missiles (Beta APIs required)
+item.gms:heat_seeker_missile.name=Heat-Seeking Missile
+item.gms:radar_guided_missile.name=Radar-Guided Missile
+item.gms:laser_guided_missile.name=Laser-Guided Missile
+item.gms:gps_guided_missile.name=GPS-Guided Missile
+item.gms:radar_designator.name=Radar Designator
+item.gms:laser_designator.name=Laser Designator
+item.gms:targeting_tablet.name=Targeting Tablet
+item.gms:seeker_head.name=Seeker Head
+entity.gms:heat_seeker.name=Heat-Seeker
+entity.gms:radar_guided.name=Radar Missile
+entity.gms:laser_guided.name=Laser Missile
+entity.gms:gps_guided.name=GPS Missile
+entity.gms:cluster_bomblet.name=Cluster Bomblet

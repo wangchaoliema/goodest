@@ -1,0 +1,24 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "gms:heat_seeker",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/blocks/tnt_side"
+      },
+      "geometry": {
+        "default": "geometry.gms.missile"
+      },
+      "render_controllers": [
+        "controller.render.gms.missile"
+      ],
+      "spawn_egg": {
+        "base_color": "#ff6600",
+        "overlay_color": "#331100"
+      }
+    }
+  }
+}

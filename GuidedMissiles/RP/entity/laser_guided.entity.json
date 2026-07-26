@@ -1,0 +1,24 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "gms:laser_guided",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/blocks/emerald_block"
+      },
+      "geometry": {
+        "default": "geometry.gms.missile"
+      },
+      "render_controllers": [
+        "controller.render.gms.missile"
+      ],
+      "spawn_egg": {
+        "base_color": "#33ff66",
+        "overlay_color": "#003311"
+      }
+    }
+  }
+}

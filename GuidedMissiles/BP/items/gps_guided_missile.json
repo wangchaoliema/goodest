@@ -1,0 +1,23 @@
+{
+  "format_version": "1.26.30",
+  "minecraft:item": {
+    "description": {
+      "identifier": "gms:gps_guided_missile",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:max_stack_size": 16,
+      "minecraft:icon": {
+        "textures": {
+          "default": "gms_gps_missile"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "item.gms:gps_guided_missile.name"
+      },
+      "gms:use": {}
+    }
+  }
+}
